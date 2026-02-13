@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vite + React + TS</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>import React, { useState, useEffect } from 'react';
+import { Calendar, Plus, Archive, Sparkles, RotateCcw, TrendingUp, Instagram, Hash, Target } from 'lucide-react';
+
+// Substituindo window.storage por localStorage
+const storage = {
+  get: async (key) => {
+    try {
+      const value = localStorage.getItem(key);
+      return value ? { value } : null;
+    } catch {
+      return null;
+    }
+  },
+  set: async (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+      return { key, value };
+    } catch {
+      return null;
+    }
+  }
+};
+
+const ContentManager = () => {
+  const [activeTab, setActiveTab] = useState('commands');
+  const [ideas, setIdeas] = useState([]);
+  const [calendar, setCalendar] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [command, setCommand] = useState('');
+  const [output, setOutput] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const PILLARS = {
+    produto: { name: 'Produto', color: 'bg-purple-100 text-purple-700', icon: '👗' },
+    colecao: { name: 'Coleção', color: 'bg-blue-100 text-blue-700', icon: '📋' },
+    marketing: { name: 'Marketing', color: 'bg-pink-100 text-pink-700', icon: '📱' },
+    posicionamento: { name: 'Posicionamento', color: 'bg-amber-100 text-amber-700', icon: '⭐' }
+  };
+
+  const FORMATS = ['Reels', 'Carrossel', 'Stories', 'Post Simples'];
+
+  // Load from storage
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      const [ideasRes, calendarRes, historyRes] = await Promise.all([
+        storage.get('yamara-ideas'),
+        storage.get('yamara-calendar'),
+        storage.get('yamara-history')
+      ]);
+
+      if (ideasRes?.value) setIdeas(JSON.parse(ideasRes.value));
+      if (calendarRes?.value) setCalendar(JSON.parse(calendarRes.value));
+      if (historyRes?.value) setHistory(JSON.parse(historyRes.value));
+    } catch (error) {
+      console.log('Iniciando com dados vazios');
+    }
+  };
+
+  const saveData = async () => {
+    try {
+      await Promise.all([
+        storage.set('yamara-ideas', JSON.stringify(ideas)),
+        storage.set('yamara-calendar', JSON.stringify(calendar)),
+        storage.set('yamara-history', JSON.stringify(history))
+      ]);
+    } catch (error) {
+      console.error('Erro ao salvar:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (ideas.length > 0 || calendar.length > 0 || history.length > 0) {
+      saveData();
+    }
+  }, [ideas, calendar, history]);
+
+  const generateIdeas = (count, pillar = null) => {
+    const templates = {
+      produto: [
+        { theme: 'Peça-chave da estação', hook: 'Essa peça vai definir sua coleção inteira' },
+        { theme: 'Tecido que vende mais', hook: 'O tecido que sua cliente já ama (e você não sabia)' },
+        { theme: 'Modelagem que valoriza', hook: 'A modelagem secreta que faz sua cliente QUERER comprar' },
+        { theme: 'Combinação certeira', hook: 'Como combinar cores que vendem sozinhas' },
+        { theme: 'Preço x Valor percebido', hook: 'Por que sua peça vale mais do que você cobra' }
+      ],
+      colecao: [
+        { theme: 'Mix de produtos assertivo', hook: 'Quantas peças sua coleção PRECISA ter (e quais)' },
+        { theme: 'Planejamento trimestral', hook: 'O calendário que organiza sua produção e vendas' },
+        { theme: 'Pesquisa de tendências', hook: 'Como saber o que vai vender ANTES de produzir' },
+        { theme: 'Coordenação de looks', hook: 'A estratégia que faz sua cliente comprar 3 peças em vez de 1' },
+        { theme: 'Compra inteligente', hook: 'Como decidir o que produzir (sem desperdiçar tecido)' }
+      ],
+      marketing: [
+        { theme: 'Oferta irresistível', hook: 'A estrutura de oferta que vende sem parecer desesperada' },
+        { theme: 'Funil de vendas simples', hook: 'Como sua cliente vai de seguidora a compradora em 3 passos' },
+        { theme: 'CTA que converte', hook: 'O que escrever para sua cliente clicar AGORA' },
+        { theme: 'Lançamento estratégico', hook: 'Como vender antes mesmo de lançar a coleção' },
+        { theme: 'WhatsApp VIP', hook: 'Por que suas melhores vendas NÃO estão no feed' }
+      ],
+      posicionamento: [
+        { theme: 'Nicho magnético', hook: 'Por que tentar vender pra todo mundo faz você vender pra ninguém' },
+        { theme: 'Promessa clara', hook: 'O que sua marca promete (e como isso vende por você)' },
+        { theme: 'Autoridade no Instagram', hook: 'Como ser vista como ESPECIALISTA sem ter milhões de seguidores' },
+        { theme: 'Narrativa que conecta', hook: 'A história que faz sua cliente se ver na sua marca' },
+        { theme: 'Feed magnético', hook: 'Por que seu Instagram não vende (e como consertar isso)' }
+      ]
+    };
+
+    const newIdeas = [];
+    const pillars = pillar ? [pillar] : Object.keys(templates);
+    const perPillar = Math.ceil(count / pillars.length);
+
+    pillars.forEach(p => {
+      const pillarTemplates = templates[p];
+      for (let i = 0; i < perPillar && newIdeas.length < count; i++) {
+        const template = pillarTemplates[Math.floor(Math.random() * pillarTemplates.length)];
+        newIdeas.push({
+          id: Date.now() + Math.random(),
+          pillar: p,
+          theme: template.theme,
+          hook: template.hook,
+          format: FORMATS[Math.floor(Math.random() * FORMATS.length)],
+          created: new Date().toISOString()
+        });
+      }
+    });
+
+    setIdeas([...ideas, ...newIdeas]);
+    return newIdeas;
+  };
+
+  const createCopy = (idea) => {
+    const copies = {
+      produto: {
+        body: `${idea.hook}\n\nSua cliente não compra peça, ela compra SOLUÇÃO.\n\nQuando você entende qual peça resolve a dor dela (e comunica isso bem), a venda acontece naturalmente.\n\nO erro? Mostrar só a peça linda. O certo? Mostrar a TRANSFORMAÇÃO que ela traz.\n\n💡 Dica prática: Pergunte "por que minha cliente PRECISA disso?" antes de produzir qualquer peça.`,
+        cta: '👉 Salva esse post e marca aquela amiga confeccionista que precisa ver isso!',
+        hashtags: '#modafeminina #confeccao #produtoquevende #estilismo #empreendemoda'
+      },
+      colecao: {
+        body: `${idea.hook}\n\nUma coleção desorganizada = estoque parado + cliente confusa.\n\nQuando você planeja seu mix com estratégia, cada peça tem propósito e vende no momento certo.\n\nO segredo está em: quantidade certa + coordenação inteligente + timing perfeito.\n\n✅ Ação pra hoje: Revisar quantas peças você TEM vs quantas você PRECISA ter.`,
+        cta: '💬 Comenta aqui: você planeja sua coleção ou vai "no feeling"?',
+        hashtags: '#colecaodemoda #planejamento #mixdeprodutos #gestaodemoda #confeccao'
+      },
+      marketing: {
+        body: `${idea.hook}\n\nSeu produto é bom, mas sua estratégia tá te sabotando.\n\nVender não é postar foto bonita. É criar um caminho claro da descoberta até a compra.\n\nComeça com conteúdo que atrai → engaja com valor → converte com oferta irresistível.\n\n🎯 Desafio: Revisar seus últimos 10 posts e identificar onde tá o problema.`,
+        cta: '🔥 Quer ajuda com estratégia de vendas? Me chama no direct!',
+        hashtags: '#marketingdemoda #vendasonline #estrategiadeconteudo #instagramvendas #empreendemoda'
+      },
+      posicionamento: {
+        body: `${idea.hook}\n\nSem posicionamento claro, você compete por preço (e sempre perde).\n\nQuando sua marca tem identidade forte, cliente certa te encontra, te escolhe e paga o que vale.\n\nNão é sobre ser conhecida por TODOS. É sobre ser INEGOCIÁVEL pra quem importa.\n\n💎 Reflexão: Sua cliente sabe EXATAMENTE por que te escolher em vez da concorrência?`,
+        cta: '✨ Se você ainda não definiu seu posicionamento, me manda um DM com "POSICIONAMENTO"',
+        hashtags: '#posicionamento #marcademoda #autoridade #nichomoda #empreendemoda'
+      }
+    };
+
+    const copyData = copies[idea.pillar];
+    
+    return {
+      ...idea,
+      copy: copyData.body,
+      cta: copyData.cta,
+      hashtags: copyData.hashtags,
+      repurpose: {
+        reels: `Versão Reels: Hook visual nos primeiros 3s + texto na tela destacando a dor + chamada pra ação no final`,
+        stories: `Versão Stories: Box de pergunta "Você faz isso?" + enquete + CTA pra DM`,
+        carrossel: `Versão Carrossel: 5 slides → 1.Hook 2.Problema 3.Solução 4.Como fazer 5.CTA`
+      }
+    };
+  };
+
+  const createWeeklyCycle = () => {
+    setLoading(true);
+    setTimeout(() => {
+      const newIdeas = generateIdeas(12);
+      const selected = newIdeas.slice(0, 7);
+      
+      const weekCalendar = selected.map((idea, i) => ({
+        id: Date.now() + i,
+        date: new Date(Date.now() + i * 24 * 60 * 60 * 1000).toLocaleDateString('pt-BR'),
+        ...createCopy(idea),
+        status: 'planejado'
+      }));
+
+      setCalendar([...calendar, ...weekCalendar]);
+      setOutput(`✅ CICLO SEMANAL CRIADO!\n\n📅 7 dias de conteúdo estratégico planejados\n📊 Distribuição por pilar balanceada\n🎯 Copy + CTA + Hashtags prontos\n♻️ Versões de reaproveitamento incluídas`);
+      setLoading(false);
+      setActiveTab('calendar');
+    }, 1000);
+  };
+
+  const executeCommand = () => {
+    const cmd = command.toUpperCase().trim();
+    
+    if (cmd === 'NOVO CICLO SEMANAL') {
+      createWeeklyCycle();
+    } else if (cmd.startsWith('GERAR')) {
+      const match = cmd.match(/GERAR (\d+) IDEIAS?\s*(PRODUTO|COLECAO|MARKETING|POSICIONAMENTO)?/);
+      if (match) {
+        const count = parseInt(match[1]);
+        const pillar = match[2]?.toLowerCase();
+        const newIdeas = generateIdeas(count, pillar);
+        setOutput(`✅ ${count} ideias geradas${pillar ? ` para ${PILLARS[pillar].name}` : ''}!`);
+        setActiveTab('ideas');
+      }
+    } else if (cmd === 'MOSTRAR HISTÓRICO') {
+      setActiveTab('history');
+      setOutput(`📊 Histórico: ${history.length} posts registrados`);
+    } else {
+      setOutput('❌ Comando não reconhecido. Tente: NOVO CICLO SEMANAL, GERAR 10 IDEIAS, MOSTRAR HISTÓRICO');
+    }
+    
+    setCommand('');
+  };
+
+  const publishContent = (item) => {
+    const newHistory = [...history, { ...item, publishedAt: new Date().toISOString(), status: 'publicado' }];
+    setHistory(newHistory);
+    setCalendar(calendar.filter(c => c.id !== item.id));
+    setOutput('✅ Post registrado no histórico!');
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">
+                Gestor de Conteúdo Estratégico
+              </h1>
+              <p className="text-gray-600 mt-1">Yamara Vuolo • Instagram Marketing</p>
+            </div>
+            <Instagram className="w-12 h-12 text-pink-500" />
+          </div>
+
+          {/* Command Input */}
+          <div className="mt-6 flex gap-2">
+            <input
+              type="text"
+              value={command}
+              onChange={(e) => setCommand(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && executeCommand()}
+              placeholder="Digite o comando (ex: NOVO CICLO SEMANAL)"
+              className="flex-1 px-4 py-3 border-2 border-purple-200 rounded-xl focus:border-purple-500 focus:outline-none"
+            />
+            <button
+              onClick={executeCommand}
+              disabled={loading}
+              className="px-6 py-3 bg-gradient-to-r from-pink-500 to-purple-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all disabled:opacity-50"
+            >
+              {loading ? '...' : 'Executar'}
+            </button>
+          </div>
+
+          {output && (
+            <div className="mt-4 p-4 bg-purple-50 border-2 border-purple-200 rounded-xl">
+              <pre className="whitespace-pre-wrap text-sm text-gray-700">{output}</pre>
+            </div>
+          )}
+
+          {/* Quick Commands */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={() => setCommand('NOVO CICLO SEMANAL')} className="px-3 py-1 bg-pink-100 text-pink-700 rounded-lg text-sm hover:bg-pink-200">
+              🗓️ Ciclo Semanal
+            </button>
+            <button onClick={() => setCommand('GERAR 10 IDEIAS')} className="px-3 py-1 bg-purple-100 text-purple-700 rounded-lg text-sm hover:bg-purple-200">
+              💡 Gerar Ideias
+            </button>
+            <button onClick={() => setCommand('MOSTRAR HISTÓRICO')} className="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm hover:bg-blue-200">
+              📊 Histórico
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+          <div className="flex border-b">
+            {[
+              { id: 'commands', label: 'Comandos', icon: Sparkles },
+              { id: 'ideas', label: `Ideias (${ideas.length})`, icon: Plus },
+              { id: 'calendar', label: `Calendário (${calendar.length})`, icon: Calendar },
+              { id: 'history', label: `Histórico (${history.length})`, icon: Archive }
+            ].map(tab => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 px-4 py-3 flex items-center justify-center gap-2 font-semibold transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-gradient-to-r from-pink-500 to-purple-500 text-white'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-6">
+            {/* Commands Tab */}
+            {activeTab === 'commands' && (
+              <div className="space-y-4">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4">Comandos Disponíveis</h2>
+                
+                {[
+                  { cmd: 'NOVO CICLO SEMANAL', desc: 'Gera calendário completo de 7 dias com copy pronta', icon: Calendar },
+                  { cmd: 'GERAR [N] IDEIAS [PILAR]', desc: 'Cria ideias específicas (ex: GERAR 10 IDEIAS MARKETING)', icon: Sparkles },
+                  { cmd: 'MOSTRAR HISTÓRICO', desc: 'Exibe todos os posts já publicados', icon: Archive },
+                  { cmd: 'CRIAR CALENDÁRIO 30 DIAS', desc: 'Planejamento mensal completo (em breve)', icon: TrendingUp }
+                ].map((item, i) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={i} className="p-4 bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl border-2 border-purple-200">
+                      <div className="flex items-start gap-3">
+                        <Icon className="w-6 h-6 text-purple-600 mt-1" />
+                        <div>
+                          <code className="text-purple-700 font-bold">{item.cmd}</code>
+                          <p className="text-gray-600 mt-1">{item.desc}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div className="mt-6 p-6 bg-amber-50 border-2 border-amber-200 rounded-xl">
+                  <h3 className="font-bold text-amber-900 mb-2">📋 Pilares Estratégicos:</h3>
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    {Object.entries(PILLARS).map(([key, value]) => (
+                      <div key={key} className={`p-3 ${value.color} rounded-lg font-semibold`}>
+                        {value.icon} {value.name}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Ideas Tab */}
+            {activeTab === 'ideas' && (
+              <div className="space-y-3">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4">Banco de Ideias</h2>
+                {ideas.length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">Nenhuma ideia gerada ainda. Use o comando GERAR IDEIAS!</p>
+                ) : (
+                  ideas.map(idea => {
+                    const pillar = PILLARS[idea.pillar];
+                    return (
+                      <div key={idea.id} className="p-4 border-2 border-gray-200 rounded-xl hover:border-purple-300 transition-colors">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className={`px-3 py-1 ${pillar.color} rounded-full text-sm font-semibold`}>
+                                {pillar.icon} {pillar.name}
+                              </span>
+                              <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
+                                {idea.format}
+                              </span>
+                            </div>
+                            <h3 className="font-bold text-gray-800">{idea.theme}</h3>
+                            <p className="text-gray-600 mt-1 italic">"{idea.hook}"</p>
+                          </div>
+                          <button
+                            onClick={() => {
+                              const withCopy = createCopy(idea);
+                              setCalendar([...calendar, { ...withCopy, date: new Date().toLocaleDateString('pt-BR'), status: 'planejado' }]);
+                              setOutput('✅ Ideia adicionada ao calendário!');
+                            }}
+                            className="px-4 py-2 bg-purple-500 text-white rounded-lg text-sm hover:bg-purple-600"
+                          >
+                            + Calendário
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* Calendar Tab */}
+            {activeTab === 'calendar' && (
+              <div className="space-y-4">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4">Calendário Editorial</h2>
+                {calendar.length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">Nenhum conteúdo agendado. Crie um NOVO CICLO SEMANAL!</p>
+                ) : (
+                  calendar.map(item => {
+                    const pillar = PILLARS[item.pillar];
+                    return (
+                      <div key={item.id} className="p-5 border-2 border-purple-200 rounded-xl bg-gradient-to-r from-white to-purple-50">
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
+                                📅 {item.date}
+                              </span>
+                              <span className={`px-3 py-1 ${pillar.color} rounded-full text-sm font-semibold`}>
+                                {pillar.icon} {pillar.name}
+                              </span>
+                              <span className="px-3 py-1 bg-gray-100 rounded-full text-sm">{item.format}</span>
+                            </div>
+                            <h3 className="font-bold text-lg text-gray-800">{item.theme}</h3>
+                          </div>
+                          <button
+                            onClick={() => publishContent(item)}
+                            className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 font-semibold"
+                          >
+                            ✓ Publicar
+                          </button>
+                        </div>
+                        
+                        <div className="mt-3 p-3 bg-white rounded-lg">
+                          <p className="text-gray-700 whitespace-pre-wrap">{item.copy}</p>
+                          <p className="mt-3 text-purple-600 font-semibold">{item.cta}</p>
+                          <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
+                            <Hash className="w-4 h-4" />
+                            {item.hashtags}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 p-3 bg-amber-50 rounded-lg border border-amber-200">
+                          <p className="font-semibold text-amber-900 mb-2">♻️ Reaproveitamento:</p>
+                          <div className="text-sm text-gray-700 space-y-1">
+                            <p><strong>Reels:</strong> {item.repurpose.reels}</p>
+                            <p><strong>Stories:</strong> {item.repurpose.stories}</p>
+                            <p><strong>Carrossel:</strong> {item.repurpose.carrossel}</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* History Tab */}
+            {activeTab === 'history' && (
+              <div className="space-y-3">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4">Histórico de Publicações</h2>
+                {history.length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">Nenhum post publicado ainda.</p>
+                ) : (
+                  history.map(item => {
+                    const pillar = PILLARS[item.pillar];
+                    return (
+                      <div key={item.id} className="p-4 bg-green-50 border-2 border-green-200 rounded-xl">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-semibold">
+                            ✓ Publicado
+                          </span>
+                          <span className={`px-3 py-1 ${pillar.color} rounded-full text-sm font-semibold`}>
+                            {pillar.icon} {pillar.name}
+                          </span>
+                          <span className="text-sm text-gray-500">
+                            {new Date(item.publishedAt).toLocaleDateString('pt-BR')}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-gray-800">{item.theme}</h3>
+                        <p className="text-gray-600 text-sm mt-1">{item.format}</p>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ContentManager;
